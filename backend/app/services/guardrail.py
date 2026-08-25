@@ -29,6 +29,7 @@ be a false positive. See CLAUDE.md.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session as OrmSession
@@ -36,6 +37,8 @@ from sqlalchemy.orm import Session as OrmSession
 from .. import prompts
 from ..providers import complete
 from . import retrieval
+
+log = logging.getLogger(__name__)
 
 # Above this, the message is close enough to graded material to be worth an
 # intent call. Deliberately high: this gate exists to keep the LLM call rare,
@@ -106,7 +109,9 @@ def _intent(question: str, assignment_text: str) -> tuple[str, float, str]:
         intent = str(parsed["intent"]).strip().lower()
         confidence = float(parsed.get("confidence", 0.0))
         reason = str(parsed.get("reason", ""))[:300]
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        log.warning("intent check returned unparseable output from %s (%s); "
+                    "resolving to 'understand'", result.provider, exc)
         return "understand", 0.0, "intent check returned an unreadable answer"
 
     if intent not in ("solve", "understand"):
@@ -162,6 +167,8 @@ def hints(question: str, hits: list[retrieval.Hit]) -> list[str]:
     try:
         parsed = json.loads(result.text)
         out = [str(h).strip() for h in parsed["hints"] if str(h).strip()]
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        log.warning("hint generation returned unparseable output from %s (%s); "
+                    "refusing without hints", result.provider, exc)
         return []
     return out[:MAX_HINTS]

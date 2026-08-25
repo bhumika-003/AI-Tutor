@@ -23,10 +23,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import tempfile
 from pathlib import Path
 
 from .. import config
+
+log = logging.getLogger(__name__)
 
 
 def cache_dir() -> Path:
@@ -49,8 +52,9 @@ def get(key: str) -> dict | None:
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+    except (json.JSONDecodeError, OSError) as exc:
         # A truncated file from an interrupted write must not break a demo.
+        log.warning("discarding unreadable cache entry %s: %s", path.name, exc)
         try:
             path.unlink()
         except OSError:
@@ -70,7 +74,8 @@ def put(key: str, *, text: str, provider: str, model: str) -> None:
         with open(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, ensure_ascii=False)
         Path(tmp).replace(directory / f"{key}.json")
-    except OSError:
+    except OSError as exc:
+        log.warning("could not write cache entry %s: %s", key, exc)
         Path(tmp).unlink(missing_ok=True)
 
 

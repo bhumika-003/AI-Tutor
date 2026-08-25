@@ -32,11 +32,14 @@ a rehearsed demo question costs nothing the second time.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass, field
 
 from .. import config, prompts
 from ..providers import complete
 from .retrieval import Hit, context_block
+
+log = logging.getLogger(__name__)
 
 # Similarity weights for the top hits, best first. A second and third
 # supporting passage add confidence; a fourth barely moves it.
@@ -129,7 +132,9 @@ def _entailment(question: str, hits: list[Hit]) -> tuple[float, str, str, bool]:
         parsed = json.loads(result.text)
         score = float(parsed["entailment"])
         reason = str(parsed.get("reason", ""))[:300]
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        log.warning("entailment check returned unparseable output from %s "
+                    "(%s); scoring 0.0, which refuses", result.provider, exc)
         return 0.0, "entailment check returned an unreadable answer", result.provider, result.cached
 
     return max(0.0, min(1.0, score)), reason, result.provider, result.cached

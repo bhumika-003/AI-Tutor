@@ -27,6 +27,27 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; auth?: boolean };
 
+/**
+ * Parse a response body that the contract says is JSON. A tunnel or proxy
+ * error page is HTML, not the envelope -- surface the HTTP status instead of
+ * letting JSON.parse throw a bare SyntaxError that hides it.
+ */
+async function parseJson(res: Response): Promise<any> {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError(
+      res.status,
+      "invalid_response",
+      res.ok
+        ? "The server returned an unreadable response."
+        : `${res.status} ${res.statusText}`.trim(),
+    );
+  }
+}
+
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
   const { method = "GET", body, auth = true } = opts;
   const headers: Record<string, string> = {};
@@ -43,8 +64,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 
   if (res.status === 204) return undefined as T;
 
-  const text = await res.text();
-  const parsed = text ? JSON.parse(text) : null;
+  const parsed = await parseJson(res);
 
   if (!res.ok) {
     const e = parsed?.error ?? {};
@@ -61,8 +81,7 @@ export async function upload<T = unknown>(path: string, form: FormData): Promise
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   });
-  const text = await res.text();
-  const parsed = text ? JSON.parse(text) : null;
+  const parsed = await parseJson(res);
   if (!res.ok) {
     const e = parsed?.error ?? {};
     throw new ApiError(res.status, e.code ?? "unknown", e.message ?? res.statusText, e.detail ?? {});

@@ -24,10 +24,13 @@ Split in two on purpose:
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 # Chunk geometry. Tuned for bge-small's 512-token window: ~800 characters is
 # roughly 180 tokens of prose, comfortably inside it, and long enough that a
@@ -216,8 +219,10 @@ def chapter_index(doc) -> list[tuple[int, str]]:
     """
     try:
         toc = doc.get_toc(simple=True) or []
-    except Exception:                     # noqa: BLE001 - a broken outline must
-        return []                         # not fail an otherwise fine ingest
+    except Exception as exc:  # noqa: BLE001 - a broken outline must not fail
+        log.warning("could not read PDF outline; citations will carry no "
+                    "chapter: %s", exc)  # an otherwise fine ingest
+        return []
     out = [
         (int(page), str(title).strip())
         for level, title, page in toc

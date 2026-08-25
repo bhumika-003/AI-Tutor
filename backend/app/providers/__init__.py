@@ -25,11 +25,15 @@ broken" in front of judges.
 
 from __future__ import annotations
 
+import logging
+
 from .. import config
 from . import cache
 from .base import AllProvidersFailed, Completion, Provider, ProviderError
 from .http_providers import gemini, glm, glm_coding, groq
 from .mock import MockProvider
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "complete", "chain", "chain_names", "Completion",
@@ -127,11 +131,19 @@ def complete(
                 max_tokens=max_tokens,
             )
         except ProviderError as exc:
+            log.warning("provider %s:%s failed, trying next: %s",
+                        provider.name, provider.model, exc)
             attempts.append((provider.name, str(exc)))
             continue
         except Exception as exc:  # noqa: BLE001 - a broken provider must not
+            log.warning("provider %s:%s raised unexpectedly, trying next",
+                        provider.name, provider.model, exc_info=exc)
             attempts.append((provider.name, f"unexpected {type(exc).__name__}: {exc}"))
             continue          # take down the request; try the next vendor
+
+        if isinstance(provider, MockProvider) and attempts:
+            log.warning("all real providers failed; serving a mock completion "
+                        "(attempts: %s)", attempts)
 
         if use_cache:
             cache.put(key, text=text, provider=provider.name, model=provider.model)

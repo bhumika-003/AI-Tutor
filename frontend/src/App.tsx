@@ -8,6 +8,7 @@ import { getHealth, getLanguages } from "@/lib/api";
 export default function App() {
   const [health, setHealth] = useState<string>("checking…");
   const [langs, setLangs] = useState<string[]>([]);
+  const [langsError, setLangsError] = useState<string>("");
   const [error, setError] = useState<string>("");
 
   useEffect(() => {
@@ -16,7 +17,7 @@ export default function App() {
       .catch((e) => setError(e.message));
     getLanguages()
       .then((l) => setLangs(l.items.map((i) => i.label)))
-      .catch(() => {});
+      .catch((e) => setLangsError(e.message));
   }, []);
 
   return (
@@ -37,7 +38,7 @@ export default function App() {
         </div>
         <div className="flex gap-2">
           <dt className="w-28 opacity-60">Languages</dt>
-          <dd>{langs.length ? langs.join(", ") : "—"}</dd>
+          <dd>{langsError ? `unavailable — ${langsError}` : langs.length ? langs.join(", ") : "—"}</dd>
         </div>
       </dl>
 
