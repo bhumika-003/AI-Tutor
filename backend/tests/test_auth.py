@@ -90,6 +90,77 @@ def test_validation_error_uses_the_contract_envelope():
     assert set(err["detail"]) >= {"email", "password", "full_name"}
 
 
+# --- signup cannot hand out staff roles -------------------------------------
+#
+# No database and no network: get_db is overridden with a session that would
+# raise if the handler reached it, which is also the assertion that the role is
+# refused before any row is written.
+
+@pytest.fixture
+def no_db():
+    from app.db import get_db
+
+    class _Explodes:
+        def __getattr__(self, name):
+            raise AssertionError(f"the handler touched the database: db.{name}")
+
+    app.dependency_overrides[get_db] = lambda: _Explodes()
+    yield
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("role", ["admin", "teacher"])
+def test_signup_refuses_to_create_a_staff_account(no_db, role):
+    r = client.post("/auth/signup", json={
+        "email": f"attacker+{role}@example.edu", "password": "demo1234",
+        "full_name": "A T", "role": role,
+    })
+    assert r.status_code == 403
+    assert r.json()["error"]["code"] == "forbidden"
+
+
+def test_signup_rejects_an_unknown_role(no_db):
+    r = client.post("/auth/signup", json={
+        "email": "a@example.edu", "password": "demo1234",
+        "full_name": "A T", "role": "registrar",
+    })
+    assert r.status_code == 422
+
+
+def test_signup_never_stores_a_role_from_the_body():
+    """Belt and braces: the row is built with a literal, not with body.role."""
+    import inspect
+
+    from app.routers import auth
+
+    source = inspect.getsource(auth.signup)
+    assert 'role="student"' in source
+    assert "role=body.role" not in source
+
+
+# --- sessions expire --------------------------------------------------------
+
+def test_session_cutoff_is_the_ttl_behind_now():
+    from datetime import datetime, timedelta, timezone
+
+    from app import config
+    from app.deps import session_cutoff
+
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert now - session_cutoff(now) == timedelta(hours=config.SESSION_TTL_HOURS)
+
+
+def test_current_user_only_accepts_unexpired_sessions():
+    """The query must filter on created_at, not just on the token."""
+    import inspect
+
+    from app import deps
+
+    source = inspect.getsource(deps.current_user)
+    assert "session_cutoff()" in source
+    assert "Session.created_at" in source
+
+
 # --- authenticated routes, with the database dependency overridden ----------
 
 @pytest.fixture

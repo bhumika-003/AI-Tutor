@@ -20,15 +20,19 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# The team is remote: the frontend runs on a teammate's laptop against a
-# cloudflared tunnel, so we allow vite dev origins and *.trycloudflare.com.
+# The team is remote: the frontend runs on a teammate's laptop (vite on
+# localhost) against a cloudflared tunnel, so localhost origins are enough.
+# Tunnel origins are opt-in -- see config.cors_origin_regex.
+#
+# allow_credentials is off: the token travels in the Authorization header, never
+# in a cookie, so nothing here needs credentialed cross-origin requests.
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
-    r"|^https://[a-z0-9-]+\.trycloudflare\.com$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origin_regex=config.cors_origin_regex(),
+    allow_origins=config.CORS_EXTRA_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
