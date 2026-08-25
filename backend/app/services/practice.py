@@ -47,6 +47,7 @@ from ..models import (
     PracticeSet,
 )
 from ..providers import complete
+from ..utils import normalise_text
 from . import retrieval
 
 DEFAULT_COUNT = 4
@@ -299,7 +300,7 @@ def generate(
 # ---------------------------------------------------------------------------
 
 def is_correct(given: str, expected: str) -> bool:
-    return " ".join(str(given).split()).lower() == " ".join(str(expected).split()).lower()
+    return normalise_text(given) == normalise_text(expected)
 
 
 def diagnose(db: OrmSession, item: PracticeItem, answer: str) -> tuple[Misconception | None, str]:

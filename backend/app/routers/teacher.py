@@ -43,6 +43,7 @@ from ..models import (
 )
 from ..providers import AllProvidersFailed
 from ..services import reteach
+from ..utils import iso_z
 from ..schemas import (
     PatchReteachIn,
     RejectSourcedIn,
@@ -128,7 +129,7 @@ def heatmap(
     return {
         "topic": topic_name,
         "class_size": size,
-        "updated_at": latest.isoformat().replace("+00:00", "Z") if latest else None,
+        "updated_at": iso_z(latest),
         "items": [
             {
                 "misconception_id": m.id,
@@ -192,8 +193,7 @@ def uncertainty_flags(
                 "alignment_percent": round((f.alignment_score or 0.0) * 100),
                 "reason": f.reason,
                 "topic_id": f.topic_id,
-                "occurred_at": f.occurred_at.isoformat().replace("+00:00", "Z")
-                if f.occurred_at else None,
+                "occurred_at": iso_z(f.occurred_at),
                 "status": f.status,
                 # No student id, because the row never had one. See
                 # models.UncertaintyFlag -- you cannot leak what you never
@@ -482,7 +482,7 @@ def before_after(
             "delta_share": None,
         }
 
-    stamp = reteach_at.isoformat().replace("+00:00", "Z")
+    stamp = iso_z(reteach_at)
     before = window(count_between(None, reteach_at), f"before {stamp}")
     tested = attempts_since(reteach_at)
     after = window(count_between(reteach_at, None), f"since {stamp}", tested=tested)
@@ -517,8 +517,7 @@ def _sourced_out(row: SourcedContent) -> dict:
         "found_for_gap": row.found_for_gap,
         "status": row.status,
         "reject_reason": row.reject_reason,
-        "found_at": row.found_at.isoformat().replace("+00:00", "Z")
-        if row.found_at else None,
+        "found_at": iso_z(row.found_at),
     }
 
 
@@ -654,8 +653,7 @@ def _reteach_out(db: OrmSession, unit: ReteachUnit, *,
         "citations": citations if citations is not None else [],
         "status": unit.status,
         "approved_by": unit.approved_by_id,
-        "created_at": unit.created_at.isoformat().replace("+00:00", "Z")
-        if unit.created_at else None,
+        "created_at": iso_z(unit.created_at),
     }
 
 

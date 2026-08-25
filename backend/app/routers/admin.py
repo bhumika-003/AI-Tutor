@@ -56,6 +56,7 @@ from ..deps import admin_only
 from ..services import ingest
 from ..models import AuditLog, Chunk, Course, Department, Material, ReteachUnit, User
 from ..schemas import CourseIn, CourseTermIn, DepartmentIn
+from ..utils import iso_z
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -286,8 +287,7 @@ def _material_out(db: OrmSession, m: Material) -> dict:
         # uniquely, and two teachers can share a name. This is an admin-only
         # route, so it is not a leak of a student's identity.
         "uploaded_by": uploader.email if uploader else None,
-        "uploaded_at": m.uploaded_at.isoformat().replace("+00:00", "Z")
-        if m.uploaded_at else None,
+        "uploaded_at": iso_z(m.uploaded_at),
         "ingest_status": m.ingest_status,
         "chunk_count": m.chunk_count,
     }
@@ -739,7 +739,7 @@ def audit_log(
                 # types them from. `summary` is added, not a replacement.
                 "action": r.action,
                 "target": r.target,
-                "at": r.at.isoformat().replace("+00:00", "Z") if r.at else None,
+                "at": iso_z(r.at),
                 "detail": r.detail,
                 "summary": _audit_summary(r, actors.get(r.actor_id), titles),
             }

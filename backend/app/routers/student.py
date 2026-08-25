@@ -57,6 +57,7 @@ from ..schemas import (
 )
 from ..providers import AllProvidersFailed
 from ..services import practice, retrieval, syllabus, tutor
+from ..utils import iso_z, normalise_text
 
 router = APIRouter(prefix="/student", tags=["student"])
 
@@ -258,7 +259,7 @@ def get_diagnostic(
         "diagnostic_id": course.id,
         # null until the first submit. "Start" vs "resume" is the frontend's
         # call to make from this -- not a reason to withhold the items.
-        "submitted_at": last.isoformat().replace("+00:00", "Z") if last else None,
+        "submitted_at": iso_z(last),
         "items": [
             {
                 "id": item.id,
@@ -294,7 +295,7 @@ def _options_list(options) -> list[str] | None:
 
 
 def _normalise_answer(text: str) -> str:
-    return " ".join(str(text).split()).strip().lower()
+    return normalise_text(text)
 
 
 @router.post("/diagnostic/{diagnostic_id}/submit")
@@ -720,10 +721,7 @@ def assignments(
                 "id": unit.id,
                 "title": unit.title,
                 "body": unit.body,
-                "assigned_at": (
-                    stamps[f"reteach:{unit.id}"].isoformat().replace("+00:00", "Z")
-                    if f"reteach:{unit.id}" in stamps else None
-                ),
+                "assigned_at": iso_z(stamps.get(f"reteach:{unit.id}")),
                 "citations": [],
                 # No misconception label. The student is being taught the
                 # thing, not told a machine decided they believe the wrong

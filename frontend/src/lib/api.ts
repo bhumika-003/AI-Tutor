@@ -27,6 +27,20 @@ export class ApiError extends Error {
 
 type Options = { method?: string; body?: unknown; auth?: boolean };
 
+/** Parse a response body and throw the contract's error envelope on failure. */
+async function parseResponse<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T;
+
+  const text = await res.text();
+  const parsed = text ? JSON.parse(text) : null;
+
+  if (!res.ok) {
+    const e = parsed?.error ?? {};
+    throw new ApiError(res.status, e.code ?? "unknown", e.message ?? res.statusText, e.detail ?? {});
+  }
+  return parsed as T;
+}
+
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
   const { method = "GET", body, auth = true } = opts;
   const headers: Record<string, string> = {};
@@ -41,16 +55,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if (res.status === 204) return undefined as T;
-
-  const text = await res.text();
-  const parsed = text ? JSON.parse(text) : null;
-
-  if (!res.ok) {
-    const e = parsed?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "unknown", e.message ?? res.statusText, e.detail ?? {});
-  }
-  return parsed as T;
+  return parseResponse<T>(res);
 }
 
 /** multipart upload -- do not set Content-Type, the browser sets the boundary. */
@@ -61,13 +66,7 @@ export async function upload<T = unknown>(path: string, form: FormData): Promise
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   });
-  const text = await res.text();
-  const parsed = text ? JSON.parse(text) : null;
-  if (!res.ok) {
-    const e = parsed?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "unknown", e.message ?? res.statusText, e.detail ?? {});
-  }
-  return parsed as T;
+  return parseResponse<T>(res);
 }
 
 // --- types from the contract's "Shared objects" section ---------------------
