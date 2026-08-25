@@ -20,6 +20,7 @@ out. See `assess()` in evidence.py -- the same gate the student side uses.
 from __future__ import annotations
 
 import json
+import logging
 
 from sqlalchemy.orm import Session as OrmSession
 
@@ -27,6 +28,8 @@ from .. import prompts
 from ..models import Concept, Course, Misconception, Topic
 from ..providers import complete
 from . import evidence, retrieval
+
+log = logging.getLogger(__name__)
 
 DRAFT_MAX_TOKENS = 1400
 
@@ -83,8 +86,10 @@ def draft(db: OrmSession, misconception: Misconception, *, k: int = retrieval.DE
         parsed = json.loads(result.text)
         title = str(parsed.get("title", "")).strip()
         body = str(parsed.get("body", "")).strip()
-    except (json.JSONDecodeError, TypeError, ValueError):
-        pass
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        log.warning("reteach draft for misconception %r returned unparseable "
+                    "output from %s (%s); using the placeholder draft",
+                    misconception.label, result.provider, exc)
 
     # A draft with no body is worse than no draft: it looks like the feature
     # ran and produced nothing worth reading. Fall back to something the
@@ -144,8 +149,10 @@ def draft_for_concept(db: OrmSession, concept: Concept, *, k: int = retrieval.DE
         parsed = json.loads(result.text)
         title = str(parsed.get("title", "")).strip()
         body = str(parsed.get("body", "")).strip()
-    except (json.JSONDecodeError, TypeError, ValueError):
-        pass
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+        log.warning("reteach draft for concept %r returned unparseable output "
+                    "from %s (%s); using the placeholder draft",
+                    concept.name, result.provider, exc)
 
     if not title:
         title = f"Reteach: {concept.name}"[:300]

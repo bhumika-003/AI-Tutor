@@ -5,6 +5,7 @@ created lazily so importing the app (for tests, or `--help`) does not require a
 reachable database.
 """
 
+import logging
 import os
 import sys
 from collections.abc import Iterator
@@ -14,6 +15,8 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import config
+
+log = logging.getLogger(__name__)
 
 # Opening a connection to Neon costs ~3.5s (TLS + SCRAM with channel binding,
 # to another region). Running a query on an already-open one costs ~0.12s.
@@ -81,7 +84,9 @@ def warm_pool(engine: Engine, size: int = POOL_SIZE) -> int:
         with ThreadPoolExecutor(max_workers=size) as pool:
             results = list(pool.map(lambda _: _open(), range(size)))
         return sum(1 for r in results if r)
-    except Exception:  # noqa: BLE001 -- warming is an optimisation, never a gate
+    except Exception as exc:  # noqa: BLE001 -- warming is an optimisation, never a gate
+        log.warning("pool warm-up failed; connections will open on demand: %s",
+                    exc)
         return 0
 
 

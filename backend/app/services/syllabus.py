@@ -31,10 +31,13 @@ spelled out for the model in `prompts/syllabus_coverage.md`.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 
 from .. import prompts
 from ..providers import complete
+
+log = logging.getLogger(__name__)
 
 # A syllabus is a list of unit titles, not a book. Anything past this is either
 # an appendix, a mark-distribution table, or the wrong document -- and sending
@@ -216,7 +219,9 @@ def assess(concepts: list[dict], syllabus_text: str) -> list[Coverage]:
         rows = parsed["concepts"]
         if not isinstance(rows, list):
             raise TypeError("concepts was not a list")
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        log.warning("coverage check returned unparseable output (%s); marking "
+                    "every concept not covered: %s", exc, result.text[:180])
         rows = []
 
     known = {c["slug"] for c in concepts}

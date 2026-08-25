@@ -33,6 +33,7 @@ a seeded one that does, because the seeded ones are the demo.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 
@@ -48,6 +49,8 @@ from ..models import (
 )
 from ..providers import complete
 from . import retrieval
+
+log = logging.getLogger(__name__)
 
 DEFAULT_COUNT = 4
 MAX_COUNT = 8
@@ -194,7 +197,10 @@ def _generate_raw(concept: Concept, misconceptions: list[Misconception],
     try:
         parsed = json.loads(result.text)
         items = parsed["items"]
-    except (json.JSONDecodeError, KeyError, TypeError):
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        log.warning("practice generation for %r returned unparseable output "
+                    "from %s (%s); generating nothing",
+                    concept.name, result.provider, exc)
         return []
     return items if isinstance(items, list) else []
 

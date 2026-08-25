@@ -12,11 +12,15 @@ stating in the pitch, not a side effect.
 
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from .. import config
 from . import cache
 from .base import ProviderError
+
+log = logging.getLogger(__name__)
 
 ENDPOINT = "https://api.sarvam.ai/translate"
 TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=10.0, pool=5.0)
@@ -65,15 +69,21 @@ def translate(text: str, *, to: str, source: str = "auto") -> str:
             },
             timeout=TIMEOUT,
         )
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        log.warning("sarvam translate to %s failed, returning input unchanged: "
+                    "%s", to, type(exc).__name__)
         return text
 
     if r.status_code != 200:
+        log.warning("sarvam translate to %s returned HTTP %s, returning input "
+                    "unchanged: %s", to, r.status_code, r.text[:180])
         return text
 
     try:
         out = r.json().get("translated_text") or text
     except ValueError:
+        log.warning("sarvam translate to %s returned non-JSON, returning input "
+                    "unchanged: %s", to, r.text[:180])
         return text
 
     cache.put(key, text=out, provider="sarvam", model="mayuri")
