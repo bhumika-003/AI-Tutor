@@ -21,5 +21,7 @@ fastembed>=0.4.0             # ONNX runtime, ~150MB instead of torch's ~2.5GB
 PyMuPDF>=1.24.0          # page-anchored text extraction; wheels on all platforms
 
 # --- student-008: multipart syllabus upload ---
-python-multipart>=0.0.9   # FastAPI needs it for UploadFile; not a transitive dep
+# >=0.0.18: earlier versions have CVE-2024-53981 -- a malformed boundary makes
+# the parser burn CPU per byte, from any caller that can reach an upload route.
+python-multipart>=0.0.18  # FastAPI needs it for UploadFile; not a transitive dep
 python-docx==1.2.0   # admin-007: .docx is a zip of XML, not something PyMuPDF can open

@@ -221,7 +221,7 @@ never as a fatal error.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| `POST` | `/auth/signup` | `{ email, password, full_name, role, course_id? }` | `201 { token, user }` |
+| `POST` | `/auth/signup` | `{ email, password, full_name, role?: "student", course_id? }` | `201 { token, user }` |
 | `POST` | `/auth/login` | `{ email, password }` | `200 { token, user }` |
 | `POST` | `/auth/logout` | — | `204` |
 | `GET` | `/auth/me` | — | `200 User` |
@@ -229,6 +229,8 @@ never as a fatal error.
 
 - `token` is an opaque UUID stored in a `sessions` table. **Not a JWT** — do not attempt to decode it client-side.
 - Wrong password → `401 unauthenticated`. Existing email on signup → `409 conflict`.
+- Signup creates **students only**. Any other `role` in the body → `403 forbidden`; teacher and admin accounts are provisioned by seeding, not by self-service.
+- A session expires `SESSION_TTL_HOURS` after it was issued (default 168h) and then answers `401 unauthenticated` like a logged-out token.
 - Logout invalidates the token server-side; the next call returns `401`.
 
 > **Forgot password has no endpoint.** `auth-002` is UI-only by decision: the screen collects an email and shows confirmation copy. **The frontend must not issue a network request.** Do not add `POST /auth/forgot-password` — its absence is intentional.

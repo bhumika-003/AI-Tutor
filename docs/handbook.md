@@ -1133,7 +1133,7 @@ Every tutor reply has an `outcome` field with **three** possible values, and **a
 
 | Method | Path | Body |
 |---|---|---|
-| POST | `/auth/signup` | `{ email, password, full_name, role, course_id? }` |
+| POST | `/auth/signup` | `{ email, password, full_name, role?: "student", course_id? }` — students only; any other role is `403` |
 | POST | `/auth/login` | `{ email, password }` → `{ token, user }` |
 | POST | `/auth/logout` | — |
 | GET | `/auth/me` | → `User` |

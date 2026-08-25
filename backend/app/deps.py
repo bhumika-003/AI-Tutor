@@ -7,12 +7,23 @@ request is authenticated.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
+from . import config
 from .db import get_db
 from .models import Session, User
+
+
+def session_cutoff(now: datetime | None = None) -> datetime:
+    """The oldest `created_at` a session row may still have and be accepted.
+
+    Nothing is encoded in a token, so age is the only expiry it can have.
+    """
+    return (now or datetime.now(timezone.utc)) - timedelta(hours=config.SESSION_TTL_HOURS)
 
 
 def _unauthenticated(message: str = "Not authenticated.") -> HTTPException:
@@ -46,11 +57,12 @@ def current_user(
         select(User)
         .join(Session, Session.user_id == User.id)
         .where(Session.token == token.strip())
+        .where(Session.created_at >= session_cutoff())
     )
     if user is None:
-        # Covers an unknown token, one invalidated by logout, and a session
-        # whose user is gone. Same message for all three -- distinguishing them
-        # tells an attacker which is which.
+        # Covers an unknown token, one invalidated by logout, an expired one,
+        # and a session whose user is gone. Same message for all four --
+        # distinguishing them tells an attacker which is which.
         raise _unauthenticated("Invalid or expired token.")
     return user
 

@@ -29,6 +29,21 @@ def _issue_token(db: OrmSession, user: User) -> str:
 
 @router.post("/signup", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
 def signup(body: SignupIn, db: OrmSession = Depends(get_db)) -> TokenOut:
+    """Public signup. Students only.
+
+    `role` used to be taken from the body as given, so anyone who could reach
+    this route could POST role="admin" and get a token that uploads and deletes
+    course material and reads the audit log. Staff accounts are created by
+    seeding, never by self-service.
+    """
+    if body.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "forbidden",
+                    "message": "Signup creates student accounts only. "
+                               "Teacher and admin accounts are provisioned by an admin."},
+        )
+
     if db.scalar(select(User).where(User.email == body.email)):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -39,7 +54,7 @@ def signup(body: SignupIn, db: OrmSession = Depends(get_db)) -> TokenOut:
         email=body.email,
         password_hash=hash_password(body.password),
         full_name=body.full_name,
-        role=body.role,
+        role="student",
         course_id=body.course_id,
         preferred_language="en",
     )

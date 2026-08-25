@@ -100,6 +100,38 @@ EMBEDDING_MODEL = _get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
 # This value is a property of the ingested books. Re-measure after every ingest.
 ALIGNMENT_REFUSAL_THRESHOLD = float(_get("ALIGNMENT_REFUSAL_THRESHOLD", "0.70"))
 
+# --- sessions ---------------------------------------------------------------
+# A login token is a bearer credential with nothing encoded inside it, so this
+# is the only thing that can end its life. Sessions used to live forever: a
+# token copied off a shared laptop stayed valid indefinitely.
+SESSION_TTL_HOURS = int(_get("SESSION_TTL_HOURS", "168") or "168")
+
+
+# --- CORS -------------------------------------------------------------------
+# Only the origins the frontend is actually served from. The team's frontend
+# runs on localhost (vite) even when the backend is behind a tunnel, so
+# localhost alone covers the normal setup.
+#
+# `*.trycloudflare.com` used to be allowed unconditionally, and that hostname
+# is one anybody can mint with `cloudflared tunnel` -- so any such page could
+# script this API from a signed-in user's browser. Set
+# CORS_ALLOW_TUNNEL_ORIGINS=1 only while a tunnel-hosted frontend is in use.
+CORS_LOCAL_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+CORS_TUNNEL_ORIGIN_REGEX = r"^https://[a-z0-9-]+\.trycloudflare\.com$"
+CORS_ALLOW_TUNNEL_ORIGINS = _get("CORS_ALLOW_TUNNEL_ORIGINS", "0") == "1"
+# Comma-separated exact origins, e.g. a deployed frontend.
+CORS_EXTRA_ORIGINS = [
+    o for o in (x.strip() for x in _get("CORS_EXTRA_ORIGINS").split(",")) if o
+]
+
+
+def cors_origin_regex() -> str:
+    parts = [CORS_LOCAL_ORIGIN_REGEX]
+    if CORS_ALLOW_TUNNEL_ORIGINS:
+        parts.append(CORS_TUNNEL_ORIGIN_REGEX)
+    return "|".join(parts)
+
+
 # --- languages (i18n-001) ---------------------------------------------------
 LANGUAGES = [
     {"code": "en", "label": "English"},

@@ -37,6 +37,18 @@ def test_provider_status_shape():
     assert {"entries", "bytes", "enabled"} <= set(body["cache"])
 
 
+def test_localhost_is_an_allowed_cors_origin():
+    r = client.get("/health", headers={"Origin": "http://localhost:5173"})
+    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_an_arbitrary_tunnel_origin_is_not_allowed_by_default():
+    """Anyone can mint a *.trycloudflare.com hostname, so it is opt-in."""
+    for origin in ["https://attacker-owned.trycloudflare.com", "https://evil.example"]:
+        r = client.get("/health", headers={"Origin": origin})
+        assert "access-control-allow-origin" not in r.headers, origin
+
+
 def test_unknown_route_uses_the_contract_error_envelope():
     r = client.get("/no-such-route")
     assert r.status_code == 404
